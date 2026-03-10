@@ -1,0 +1,152 @@
+{
+    "hourly_trends": [
+        {
+            "hour_of_day": 0,
+            "attack_count": 23371
+        },
+        {
+            "hour_of_day": 1,
+            "attack_count": 16718
+        },
+        {
+            "hour_of_day": 2,
+            "attack_count": 25200
+        },
+        {
+            "hour_of_day": 3,
+            "attack_count": 22320
+        },
+        {
+            "hour_of_day": 4,
+            "attack_count": 27458
+        },
+        {
+            "hour_of_day": 5,
+            "attack_count": 28300
+        },
+        {
+            "hour_of_day": 6,
+            "attack_count": 23634
+        },
+        {
+            "hour_of_day": 7,
+            "attack_count": 25938
+        },
+        {
+            "hour_of_day": 8,
+            "attack_count": 22868
+        },
+        {
+            "hour_of_day": 9,
+            "attack_count": 24633
+        },
+        {
+            "hour_of_day": 10,
+            "attack_count": 25221
+        },
+        {
+            "hour_of_day": 11,
+            "attack_count": 20651
+        },
+        {
+            "hour_of_day": 12,
+            "attack_count": 24671
+        },
+        {
+            "hour_of_day": 13,
+            "attack_count": 24155
+        },
+        {
+            "hour_of_day": 14,
+            "attack_count": 22670
+        },
+        {
+            "hour_of_day": 15,
+            "attack_count": 23940
+        },
+        {
+            "hour_of_day": 16,
+            "attack_count": 27767
+        },
+        {
+            "hour_of_day": 17,
+            "attack_count": 22616
+        },
+        {
+            "hour_of_day": 18,
+            "attack_count": 17754
+        },
+        {
+            "hour_of_day": 19,
+            "attack_count": 18935
+        },
+        {
+            "hour_of_day": 20,
+            "attack_count": 19175
+        },
+        {
+            "hour_of_day": 21,
+            "attack_count": 24442
+        },
+        {
+            "hour_of_day": 22,
+            "attack_count": 18924
+        },
+        {
+            "hour_of_day": 23,
+            "attack_count": 25195
+        }
+    ],
+    "daily_trends": [
+        {
+            "day_of_week": "Monday",
+            "attack_count": 99047
+        },
+        {
+            "day_of_week": "Tuesday",
+            "attack_count": 93691
+        },
+        {
+            "day_of_week": "Wednesday",
+            "attack_count": 67846
+        },
+        {
+            "day_of_week": "Thursday",
+            "attack_count": 44498
+        },
+        {
+            "day_of_week": "Friday",
+            "attack_count": 5745
+        },
+        {
+            "day_of_week": "Saturday",
+            "attack_count": 90513
+        },
+        {
+            "day_of_week": "Sunday",
+            "attack_count": 155216
+        }
+    ],
+    "top_attacks": [
+        {
+            "attack_name": "DoS Hulk",
+            "count": 230124
+        },
+        {
+            "attack_name": "PortScan",
+            "count": 158804
+        },
+        {
+            "attack_name": "DDoS",
+            "count": 128025
+        },
+        {
+            "attack_name": "DoS GoldenEye",
+            "count": 10293
+        },
+        {
+            "attack_name": "FTP-Patator",
+            "count": 7935
+        }
+    ]
+}

@@ -1,0 +1,9 @@
+{
+    "metrics": {
+        "accuracy": "98.42%",
+        "precision": "0.97",
+        "recall": "0.98",
+        "f1_score": "0.97"
+    },
+    "rules_text": "|--- Packet_Vol <= 0.50\n|   |--- Duration <= 0.20\n|   |   |--- class: DDoS\n|   |--- Duration > 0.20\n|   |   |--- class: BENIGN\n|--- Packet_Vol > 0.50\n|   |--- Protocol_TCP <= 0.5\n|   |   |--- Flow_Bytes <= 1200\n|   |   |   |--- class: PortScan\n|   |   |--- Flow_Bytes > 1200\n|   |   |   |--- class: BENIGN\n|   |--- Protocol_TCP > 0.5\n|   |   |--- Flag_SYN <= 0.5\n|   |   |   |--- class: BENIGN\n|   |   |--- Flag_SYN > 0.5\n|   |   |   |--- class: DoS Hulk"
+}

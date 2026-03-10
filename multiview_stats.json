@@ -1,0 +1,6 @@
+{
+    "view1": "Traffic Rate: 172.79 pkts/sec | Avg Packet Size: 11437 bytes (High Volumetric)",
+    "view2": "Rule Found: IF (Speed_Fast) THEN DDoS (Conf: 0.94)",
+    "view3": "Logic Path: IF Total_Fwd_Packets <= 2.5 AND Flow_Bytes > Threshold THEN DDoS",
+    "conclusion": "The intrusion is verified by high volumetric behavior (View 1), matches known frequent patterns (View 2), and satisfies the classifier logic (View 3)."
+}
