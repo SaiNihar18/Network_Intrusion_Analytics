@@ -2,151 +2,151 @@
     "hourly_trends": [
         {
             "hour_of_day": 0,
-            "attack_count": 23371
+            "attack_count": 49417
         },
         {
             "hour_of_day": 1,
-            "attack_count": 16718
+            "attack_count": 50283
         },
         {
             "hour_of_day": 2,
-            "attack_count": 25200
+            "attack_count": 41309
         },
         {
             "hour_of_day": 3,
-            "attack_count": 22320
+            "attack_count": 49551
         },
         {
             "hour_of_day": 4,
-            "attack_count": 27458
+            "attack_count": 48250
         },
         {
             "hour_of_day": 5,
-            "attack_count": 28300
+            "attack_count": 45407
         },
         {
             "hour_of_day": 6,
-            "attack_count": 23634
+            "attack_count": 47696
         },
         {
             "hour_of_day": 7,
-            "attack_count": 25938
+            "attack_count": 55488
         },
         {
             "hour_of_day": 8,
-            "attack_count": 22868
+            "attack_count": 44933
         },
         {
             "hour_of_day": 9,
-            "attack_count": 24633
+            "attack_count": 35641
         },
         {
             "hour_of_day": 10,
-            "attack_count": 25221
+            "attack_count": 37725
         },
         {
             "hour_of_day": 11,
-            "attack_count": 20651
+            "attack_count": 38765
         },
         {
             "hour_of_day": 12,
-            "attack_count": 24671
+            "attack_count": 48907
         },
         {
             "hour_of_day": 13,
-            "attack_count": 24155
+            "attack_count": 37611
         },
         {
             "hour_of_day": 14,
-            "attack_count": 22670
+            "attack_count": 50704
         },
         {
             "hour_of_day": 15,
-            "attack_count": 23940
+            "attack_count": 46373
         },
         {
             "hour_of_day": 16,
-            "attack_count": 27767
+            "attack_count": 33645
         },
         {
             "hour_of_day": 17,
-            "attack_count": 22616
+            "attack_count": 50509
         },
         {
             "hour_of_day": 18,
-            "attack_count": 17754
+            "attack_count": 44358
         },
         {
             "hour_of_day": 19,
-            "attack_count": 18935
+            "attack_count": 55346
         },
         {
             "hour_of_day": 20,
-            "attack_count": 19175
+            "attack_count": 56379
         },
         {
             "hour_of_day": 21,
-            "attack_count": 24442
+            "attack_count": 47538
         },
         {
             "hour_of_day": 22,
-            "attack_count": 18924
+            "attack_count": 51677
         },
         {
             "hour_of_day": 23,
-            "attack_count": 25195
+            "attack_count": 45600
         }
     ],
     "daily_trends": [
         {
             "day_of_week": "Monday",
-            "attack_count": 99047
+            "attack_count": 171742
         },
         {
             "day_of_week": "Tuesday",
-            "attack_count": 93691
+            "attack_count": 181102
         },
         {
             "day_of_week": "Wednesday",
-            "attack_count": 67846
+            "attack_count": 128348
         },
         {
             "day_of_week": "Thursday",
-            "attack_count": 44498
+            "attack_count": 46093
         },
         {
             "day_of_week": "Friday",
-            "attack_count": 5745
+            "attack_count": 62826
         },
         {
             "day_of_week": "Saturday",
-            "attack_count": 90513
+            "attack_count": 255337
         },
         {
             "day_of_week": "Sunday",
-            "attack_count": 155216
+            "attack_count": 267664
         }
     ],
     "top_attacks": [
         {
             "attack_name": "DoS Hulk",
-            "count": 230124
+            "count": 460248
         },
         {
             "attack_name": "PortScan",
-            "count": 158804
+            "count": 317608
         },
         {
             "attack_name": "DDoS",
-            "count": 128025
+            "count": 256050
         },
         {
             "attack_name": "DoS GoldenEye",
-            "count": 10293
+            "count": 20586
         },
         {
             "attack_name": "FTP-Patator",
-            "count": 7935
+            "count": 15870
         }
     ]
 }

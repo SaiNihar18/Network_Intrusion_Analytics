@@ -4,16 +4,24 @@ from urllib.parse import quote_plus
 import json
 import os
 
-# CONFIGURATION
-DB_USER = "postgres"
-DB_PASSWORD = "shilpa@123" 
-DB_HOST = "localhost"
-DB_NAME = "intrusion_dw"
+from dotenv import load_dotenv
 
 # Path Fix
 script_dir = os.path.dirname(os.path.abspath(__file__)) 
 project_root = os.path.dirname(script_dir) 
-output_file = os.path.join(project_root, "temporal_stats.json")
+load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+
+# CONFIGURATION
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT", "5432")
+
+# Path Fix
+script_dir = os.path.dirname(os.path.abspath(__file__)) 
+project_root = os.path.dirname(script_dir) 
+output_file = os.path.join(project_root, "ml_engine", "outputs", "temporal_stats.json")
 
 encoded_password = quote_plus(DB_PASSWORD)
 engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:5432/{DB_NAME}")

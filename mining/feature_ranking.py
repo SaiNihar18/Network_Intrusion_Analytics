@@ -5,13 +5,25 @@ import matplotlib.pyplot as plt
 import os
 from urllib.parse import quote_plus
 
+from dotenv import load_dotenv
+
+# Path Setup
+script_dir = os.path.dirname(os.path.abspath(__file__)) 
+project_root = os.path.dirname(script_dir)
+
+load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+
 # ==========================================
 # 🔧 CONFIGURATION
 # ==========================================
-DB_USER = "postgres"
-DB_PASSWORD = "shilpa@123"
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT", "5432")
+
 encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@localhost:5432/intrusion_dw")
+engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
 # Path Setup
 script_dir = os.path.dirname(os.path.abspath(__file__)) 
@@ -29,7 +41,7 @@ print("📥 Fetching Data for Ranking...")
 sql = text("""
     SELECT 
         f.flow_duration, f.total_fwd_packets, f.total_backward_packets, 
-        f.flow_bytes_per_sec, f.avg_packet_size, f.direction_ratio, 
+        f.flow_bytes_per_sec, f.flow_packets_per_sec, f.avg_packet_size, f.direction_ratio, f.syn_flag_count,
         a.attack_name 
     FROM FACT_TRAFFIC f 
     JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
@@ -39,14 +51,14 @@ sql = text("""
 with engine.connect() as conn:
     df = pd.read_sql(sql, conn)
 
-X = df[['flow_duration', 'total_fwd_packets', 'total_backward_packets', 'flow_bytes_per_sec', 'avg_packet_size', 'direction_ratio']]
+X = df[['flow_duration', 'total_fwd_packets', 'total_backward_packets', 'flow_bytes_per_sec', 'flow_packets_per_sec', 'avg_packet_size', 'direction_ratio', 'syn_flag_count']]
 y = df['attack_name']
 
 # ==========================================
 # 2. RUN RANDOM FOREST
 # ==========================================
 print("🧠 Calculating Feature Importance...")
-rf = RandomForestClassifier(n_estimators=100, random_state=42)
+rf = RandomForestClassifier(n_estimators=100, criterion="entropy", random_state=42)
 rf.fit(X, y)
 
 # Get Importance & Sort

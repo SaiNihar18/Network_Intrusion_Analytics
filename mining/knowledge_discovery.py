@@ -9,18 +9,26 @@ import json
 import os
 import numpy as np
 
-# ==========================================
-# 🔧 CONFIGURATION
-# ==========================================
-DB_USER = "postgres"
-DB_PASSWORD = "shilpa@123"  # <--- UPDATE THIS
-DB_HOST = "localhost"
-DB_NAME = "intrusion_dw"
+from dotenv import load_dotenv
 
 # PERMANENT PATH FIX
 script_dir = os.path.dirname(os.path.abspath(__file__)) 
 project_root = os.path.dirname(script_dir) 
-output_file = os.path.join(project_root, "knowledge_profile.json")
+load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+
+# ==========================================
+# 🔧 CONFIGURATION
+# ==========================================
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT", "5432")
+
+# PERMANENT PATH FIX
+script_dir = os.path.dirname(os.path.abspath(__file__)) 
+project_root = os.path.dirname(script_dir) 
+output_file = os.path.join(project_root, "ml_engine", "outputs", "knowledge_profile.json")
 
 # ==========================================
 # 1. FETCH DATA

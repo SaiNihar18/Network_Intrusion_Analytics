@@ -7,20 +7,32 @@ from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_sc
 import matplotlib.pyplot as plt
 import os
 import json
+import re
+
+from dotenv import load_dotenv
+
+# PERMANENT PATH FIX
+script_dir = os.path.dirname(os.path.abspath(__file__)) 
+project_root = os.path.dirname(script_dir)
+load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
 
 # ==========================================
 # 🔧 CONFIGURATION
 # ==========================================
-DB_USER = "postgres"
-DB_PASSWORD = "shilpa@123" 
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT", "5432")
+
 encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@localhost:5432/intrusion_dw")
+engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
 # PERMANENT PATH FIX
 script_dir = os.path.dirname(os.path.abspath(__file__)) 
 project_root = os.path.dirname(script_dir)
 output_tree = os.path.join(project_root, "frontend", "public", "images", "model_tree_visual.png")
-output_json = os.path.join(project_root, "model_stats.json")
+output_json = os.path.join(project_root, "ml_engine", "outputs", "model_stats.json")
 
 # Ensure the directory exists
 os.makedirs(os.path.dirname(output_tree), exist_ok=True)
@@ -33,21 +45,23 @@ print("📥 Fetching Balanced Training Data...")
 sql = text("""
     (SELECT 
         f.flow_duration, f.total_fwd_packets, f.total_backward_packets, 
-        f.flow_bytes_per_sec, f.avg_packet_size, f.direction_ratio, 
+        f.flow_bytes_per_sec, f.flow_packets_per_sec, f.avg_packet_size, f.direction_ratio, f.syn_flag_count,
         a.attack_name 
     FROM FACT_TRAFFIC f 
     JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
     WHERE a.attack_name = 'BENIGN'
-    LIMIT 150000)
+    ORDER BY RANDOM()
+    LIMIT 100000)
     UNION ALL
     (SELECT 
         f.flow_duration, f.total_fwd_packets, f.total_backward_packets, 
-        f.flow_bytes_per_sec, f.avg_packet_size, f.direction_ratio, 
+        f.flow_bytes_per_sec, f.flow_packets_per_sec, f.avg_packet_size, f.direction_ratio, f.syn_flag_count,
         a.attack_name 
     FROM FACT_TRAFFIC f 
     JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
     WHERE a.attack_name != 'BENIGN'
-    LIMIT 150000); 
+    ORDER BY RANDOM()
+    LIMIT 100000); 
 """)
 
 with engine.connect() as conn:
@@ -55,19 +69,19 @@ with engine.connect() as conn:
 
 print(f"📊 Dataset Size: {len(df)} rows")
 
-X = df[['flow_duration', 'total_fwd_packets', 'total_backward_packets', 'flow_bytes_per_sec', 'avg_packet_size', 'direction_ratio']]
+X = df[['flow_duration', 'total_fwd_packets', 'total_backward_packets', 'flow_bytes_per_sec', 'flow_packets_per_sec', 'avg_packet_size', 'direction_ratio', 'syn_flag_count']]
 y = df['attack_name']
 
 # ==========================================
 # 2. TRAIN MODEL (FIXED)
 # ==========================================
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
 print("🧠 Training Decision Tree...")
 
-# 🛠️ FIX 1: INCREASE DEPTH from 4 to 20 (Allows model to learn complex rules)
-# 🛠️ FIX 2: class_weight='balanced' (Prevents bias towards majority class)
-dt_model = DecisionTreeClassifier(max_depth=20, random_state=42, class_weight='balanced')
+# 🛠️ FIX 1: Removed max_depth to allow model to learn complex rules fully
+# 🛠️ FIX 2: class_weight='balanced'
+dt_model = DecisionTreeClassifier(random_state=42, class_weight='balanced')
 dt_model.fit(X_train, y_train)
 
 dt_pred = dt_model.predict(X_test)
@@ -83,8 +97,8 @@ print(f"✅ Accuracy: {acc*100:.2f}% | F1-Score: {f1:.4f}")
 # ==========================================
 # 3. EXPORT RESULTS
 # ==========================================
-# Truncate rules text so it doesn't crash the frontend (Depth 20 creates HUGE text)
-rules_text = export_text(dt_model, feature_names=list(X.columns), max_depth=10)
+rules_text = export_text(dt_model, feature_names=list(X.columns))
+print("Classes found in tree:", set(re.findall(r'class:\s*(.*)', rules_text)))
 
 stats_payload = {
     "metrics": {

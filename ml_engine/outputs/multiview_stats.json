@@ -1,0 +1,6 @@
+{
+    "view1": "Traffic Rate: 172.79 pkts/sec | Avg Packet Size: 11437 bytes (High Volumetric)",
+    "view2": "Rule Found: IF (Speed_Fast, Duration_Medium) THEN DDoS (Conf: 0.93)",
+    "view3": "Dynamic Paths:\n- IF total_fwd_packets <= 1.50 AND flow_bytes_per_sec <= 5.83 AND flow_duration <= 6233025.50 \u2192 \ud83d\udea8 DDoS\n- IF total_fwd_packets <= 503.00 AND flow_packets_per_sec <= 0.80 AND flow_duration <= 5011142.50 \u2192 \ud83d\udea8 DDoS\n- IF total_fwd_packets <= 503.00 AND flow_packets_per_sec >  0.80 AND flow_duration <= 5011142.50 \u2192 \ud83d\udea8 DDoS",
+    "conclusion": "The intrusion is verified by high volumetric behavior (View 1), matches known frequent patterns (View 2), and satisfies the classifier logic (View 3)."
+}

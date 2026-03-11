@@ -4,13 +4,19 @@ from urllib.parse import quote_plus
 import os
 import datetime
 
+from dotenv import load_dotenv
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+load_dotenv(dotenv_path=os.path.join(BASE_DIR, '.env'))
+
 # ==========================================
 # 🔧 CONFIGURATION
 # ==========================================
-DB_USER = "postgres"
-DB_PASSWORD = "shilpa@123"  # <--- UPDATE THIS
-DB_HOST = "localhost"
-DB_NAME = "intrusion_dw"
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT", "5432")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(BASE_DIR, "data", "processed", "master_dataset.csv")
@@ -25,6 +31,20 @@ engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:543
 print(f"📥 Reading {CSV_PATH}...")
 df = pd.read_csv(CSV_PATH, low_memory=False)
 df.columns = [c.strip().lower().replace(' ', '_').replace('/', '_') for c in df.columns]
+
+# --- ROBUST SYN FLAG HANDLING ---
+possible_syn_cols = ['syn_flag_count', 'fwd_psh_flags', 'fwd_psh_flag', 'syn_flags']
+found_syn = False
+for col in possible_syn_cols:
+    if col in df.columns:
+        df.rename(columns={col: 'syn_flag_count'}, inplace=True)
+        found_syn = True
+        break
+
+if not found_syn:
+    print("⚠️ SYN Flag column not found. Defaulting 'syn_flag_count' to 0.")
+    df['syn_flag_count'] = 0
+# --------------------------------
 
 # Derived Features (Phase 5 Prep)
 print("🧠 Generating Behavioral Features...")
@@ -59,6 +79,15 @@ df_time = pd.DataFrame({
 # ==========================================
 # 3. LOAD WAREHOUSE (Star Schema)
 # ==========================================
+    # -------------------------------------------------------------------------
+    # ⚠️ ARCHITECTURAL NOTE: SYNTHETIC TIME DIMENSION
+    # The CIC-IDS-2017 dataset flow exports often lack reliable absolute timestamps.
+    # Therefore, this ETL pipeline generates a synthetic sequential timeline
+    # starting from a base reference date. This allows OLAP operations (like
+    # slice-by-hour) to function for demonstration purposes, though a production
+    # system would extract real packet capture timestamps.
+    # -------------------------------------------------------------------------
+print("⏳ Building DIM_TIME (Synthetic)...")
 print("🛠️ Rebuilding Schema...")
 
 with engine.begin() as conn:
@@ -95,7 +124,8 @@ with engine.begin() as conn:
             flow_bytes_per_sec DOUBLE PRECISION,
             flow_packets_per_sec DOUBLE PRECISION,
             avg_packet_size DOUBLE PRECISION,
-            direction_ratio DOUBLE PRECISION
+            direction_ratio DOUBLE PRECISION,
+            syn_flag_count INTEGER
         );
     """))
     
@@ -116,9 +146,9 @@ df = df.merge(dim_time_db, left_on='timestamp_str', right_on='time_value')
 
 # Select only Fact Columns
 fact_df = df[[
-    'time_id', 'attack_id', 
+    'time_id', 'attack_id',
     'flow_duration', 'total_fwd_packets', 'total_bwd_packets',
-    'avg_packet_size', 'direction_ratio'
+    'avg_packet_size', 'direction_ratio', 'syn_flag_count'
 ]].rename(columns={'total_bwd_packets': 'total_backward_packets'})
 
 # Handle missing flow bytes/packets from merge

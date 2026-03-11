@@ -35,6 +35,7 @@ CREATE TABLE fact_traffic (
     flow_packets_per_sec DOUBLE PRECISION,
     avg_packet_size DOUBLE PRECISION,
     direction_ratio DOUBLE PRECISION,
+    syn_flag_count INTEGER,
 
     -- Constraint: Connect to dim_time
     CONSTRAINT fk_time

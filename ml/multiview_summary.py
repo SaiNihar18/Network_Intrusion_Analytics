@@ -4,15 +4,25 @@ from urllib.parse import quote_plus
 import json
 import os
 
-DB_USER = "postgres"
-DB_PASSWORD = "shilpa@123" 
-encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@localhost:5432/intrusion_dw")
+from dotenv import load_dotenv
 
 script_dir = os.path.dirname(os.path.abspath(__file__)) 
 project_root = os.path.dirname(script_dir)
-rules_file = os.path.join(project_root, "mining_rules.csv")
-output_file = os.path.join(project_root, "multiview_stats.json")
+load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT", "5432")
+
+encoded_password = quote_plus(DB_PASSWORD)
+engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
+
+script_dir = os.path.dirname(os.path.abspath(__file__)) 
+project_root = os.path.dirname(script_dir)
+rules_file = os.path.join(project_root, "ml_engine", "outputs", "mining_rules.csv")
+output_file = os.path.join(project_root, "ml_engine", "outputs", "multiview_stats.json")
 
 def generate_multiview_explanation(attack_type="DDoS"):
     print(f"\n🔍 GENERATING JSON EXPLANATION FOR: {attack_type}")
@@ -54,8 +64,48 @@ def generate_multiview_explanation(attack_type="DDoS"):
     except Exception as e:
         explanation_data["view2"] = f"Error reading rules: {str(e)}"
 
-    # VIEW 3: Classification Logic
-    explanation_data["view3"] = f"Logic Path: IF Total_Fwd_Packets <= 2.5 AND Flow_Bytes > Threshold THEN {attack_type}"
+    # VIEW 3: Classification Logic (DYNAMIC FROM DECISION TREE)
+    model_stats_file = os.path.join(project_root, "ml_engine", "outputs", "model_stats.json")
+    try:
+        if os.path.exists(model_stats_file):
+            with open(model_stats_file, 'r') as f:
+                model_stats = json.load(f)
+            
+            rules_text = model_stats.get("rules_text", "")
+            lines = rules_text.split('\n')
+            paths = []
+            current_path = {}
+            
+            def simplify_conditions(conditions):
+                unique = {}
+                for cond in conditions:
+                    feature = cond.split()[0]
+                    unique[feature] = cond  # keep the latest/tightest condition
+                return list(unique.values())[:3] # Limit to top 3 conditions per rule
+
+            for line in lines:
+                if not line.strip(): continue
+                depth = line.count('|   ') + line.count('|---')
+                cond = line.replace('|', '').replace('---', '').strip()
+                
+                current_path[depth] = cond
+                
+                if cond.startswith('class:'):
+                    cls = cond.split(': ')[1]
+                    if cls == attack_type:
+                        path_conditions = [current_path[i] for i in range(1, depth)]
+                        simplified = simplify_conditions(path_conditions)
+                        paths.append("IF " + " AND ".join(simplified) + f" → 🚨 {cls}")
+            
+            if paths:
+                top_paths = paths[:3] # Grab top 3 readable rules
+                explanation_data["view3"] = "Dynamic Paths:\n" + "\n".join(f"- {p}" for p in top_paths)
+            else:
+                explanation_data["view3"] = "No specific decision tree rules found for this attack type."
+        else:
+            explanation_data["view3"] = "Decision Tree paths not found."
+    except Exception as e:
+        explanation_data["view3"] = f"Error reading tree rules: {str(e)}"
     
     explanation_data["conclusion"] = (
         "The intrusion is verified by high volumetric behavior (View 1), "
