@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, text
 from urllib.parse import quote_plus
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, classification_report
 import matplotlib.pyplot as plt
 import os
 import json
@@ -11,9 +11,11 @@ import re
 
 from dotenv import load_dotenv
 
-# PERMANENT PATH FIX
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir)
+# Add project root to path so we can import utils
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.path_config import project_root
+
 load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
 
 # ==========================================
@@ -28,9 +30,6 @@ DB_PORT = os.getenv("DB_PORT", "5432")
 encoded_password = quote_plus(DB_PASSWORD)
 engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
-# PERMANENT PATH FIX
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir)
 output_tree = os.path.join(project_root, "frontend", "public", "images", "model_tree_visual.png")
 output_json = os.path.join(project_root, "ml_engine", "outputs", "model_stats.json")
 
@@ -51,7 +50,7 @@ sql = text("""
     JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
     WHERE a.attack_name = 'BENIGN'
     ORDER BY RANDOM()
-    LIMIT 100000)
+    LIMIT 300000)
     UNION ALL
     (SELECT 
         f.flow_duration, f.total_fwd_packets, f.total_backward_packets, 
@@ -61,7 +60,7 @@ sql = text("""
     JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
     WHERE a.attack_name != 'BENIGN'
     ORDER BY RANDOM()
-    LIMIT 100000); 
+    LIMIT 300000); 
 """)
 
 with engine.connect() as conn:
@@ -81,7 +80,7 @@ print("🧠 Training Decision Tree...")
 
 # 🛠️ FIX 1: Removed max_depth to allow model to learn complex rules fully
 # 🛠️ FIX 2: class_weight='balanced'
-dt_model = DecisionTreeClassifier(random_state=42, class_weight='balanced')
+dt_model = DecisionTreeClassifier(max_depth=20, random_state=42, class_weight='balanced')
 dt_model.fit(X_train, y_train)
 
 dt_pred = dt_model.predict(X_test)
@@ -93,6 +92,8 @@ rec = recall_score(y_test, dt_pred, average='weighted', zero_division=0)
 f1 = f1_score(y_test, dt_pred, average='weighted')
 
 print(f"✅ Accuracy: {acc*100:.2f}% | F1-Score: {f1:.4f}")
+print("\n--- Classification Report ---")
+print(classification_report(y_test, dt_pred))
 
 # ==========================================
 # 3. EXPORT RESULTS
@@ -110,12 +111,13 @@ stats_payload = {
     "rules_text": rules_text
 }
 
+os.makedirs(os.path.dirname(output_json), exist_ok=True)
 with open(output_json, 'w') as f:
     json.dump(stats_payload, f, indent=4)
 
 # Save Visualization (Limit depth to 4 for the IMAGE so it looks pretty, even if model is deeper)
 plt.figure(figsize=(24,12))
-plot_tree(dt_model, feature_names=list(X.columns), class_names=dt_model.classes_, filled=True, rounded=True, fontsize=10, max_depth=4)
+plot_tree(dt_model, feature_names=list(X.columns), class_names=list(dt_model.classes_), filled=True, rounded=True, fontsize=10, max_depth=4)
 plt.title("Decision Tree Logic Flow (Visual Summary)")
 plt.tight_layout()
 plt.savefig(output_tree)

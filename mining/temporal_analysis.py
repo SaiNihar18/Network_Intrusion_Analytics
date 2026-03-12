@@ -6,9 +6,11 @@ import os
 
 from dotenv import load_dotenv
 
-# Path Fix
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir) 
+# Add project root to path so we can import utils
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.path_config import project_root
+
 load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
 
 # CONFIGURATION
@@ -18,13 +20,10 @@ DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_NAME = os.getenv("DB_NAME")
 DB_PORT = os.getenv("DB_PORT", "5432")
 
-# Path Fix
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir) 
 output_file = os.path.join(project_root, "ml_engine", "outputs", "temporal_stats.json")
 
 encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:5432/{DB_NAME}")
+engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
 print("⏳ Executing OLAP Temporal Queries...")
 
@@ -83,6 +82,7 @@ try:
         "top_attacks": df_types.to_dict(orient='records')
     }
 
+    os.makedirs(os.path.dirname(output_file), exist_ok=True)
     with open(output_file, 'w') as f:
         json.dump(final_output, f, indent=4)
     print(f"✅ Temporal Intelligence saved to: {output_file}")

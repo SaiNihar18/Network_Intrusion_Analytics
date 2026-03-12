@@ -2,37 +2,37 @@
     "cluster_profiles": [
         {
             "id": 0,
-            "count": 8859,
-            "avg_duration": 1568655.0678406141,
-            "avg_packets": 4.856642961959589,
-            "avg_speed": 1018332.1868510346,
+            "count": 42262,
+            "avg_duration": 2417078.3139463346,
+            "avg_packets": 4.463986560030287,
+            "avg_speed": 3238196.254400327,
             "label": "High-Volumetric Attack (e.g., DDoS)"
         },
         {
             "id": 1,
-            "count": 1132,
-            "avg_duration": 95164306.15282686,
-            "avg_packets": 28.63427561837456,
-            "avg_speed": 1017.1418310800292,
+            "count": 7655,
+            "avg_duration": 99053562.87210973,
+            "avg_packets": 25.968386675375573,
+            "avg_speed": 504.3531544831975,
             "label": "Sustained Traffic Flow"
         },
         {
             "id": 2,
-            "count": 9,
-            "avg_duration": 1.7777777777777777,
-            "avg_packets": 2.0,
-            "avg_speed": 903222222.2222222,
+            "count": 83,
+            "avg_duration": 83624659.14457831,
+            "avg_packets": 566.2168674698795,
+            "avg_speed": 196172.1445603976,
             "label": "High-Volumetric Attack (e.g., DDoS)"
         }
     ],
     "anomaly_stats": {
-        "detected_count": 500,
-        "total_analyzed": 10000,
+        "detected_count": 2500,
+        "total_analyzed": 50000,
         "rarity_score": "5.00%"
     },
     "extracted_patterns": [
-        "Packets_Moderate, attack_name_DDoS, Duration_Short",
-        "Packets_Low, attack_name_DDoS, Duration_Short",
-        "Packets_High, Duration_Long, attack_name_DDoS"
+        "Duration_Long, Packets_Low, attack_name_DDoS",
+        "attack_name_DoS GoldenEye, Duration_Short, Packets_Low",
+        "Duration_Short, Packets_Low, attack_name_PortScan"
     ]
 }

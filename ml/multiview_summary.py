@@ -6,8 +6,11 @@ import os
 
 from dotenv import load_dotenv
 
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir)
+# Add project root to path so we can import utils
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.path_config import project_root
+
 load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
 
 DB_USER = os.getenv("DB_USER")
@@ -19,8 +22,6 @@ DB_PORT = os.getenv("DB_PORT", "5432")
 encoded_password = quote_plus(DB_PASSWORD)
 engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir)
 rules_file = os.path.join(project_root, "ml_engine", "outputs", "mining_rules.csv")
 output_file = os.path.join(project_root, "ml_engine", "outputs", "multiview_stats.json")
 
@@ -30,12 +31,12 @@ def generate_multiview_explanation(attack_type="DDoS"):
 
     # VIEW 1: Statistical
     with engine.connect() as conn:
-        sql = text(f"""
+        sql = text("""
             SELECT AVG(f.flow_packets_per_sec), AVG(f.avg_packet_size)
             FROM FACT_TRAFFIC f JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
-            WHERE a.attack_name = '{attack_type}'
+            WHERE a.attack_name = :attack
         """)
-        result = conn.execute(sql).fetchone()
+        result = conn.execute(sql, {"attack": attack_type}).fetchone()
         
         if result and result[0] is not None:
             explanation_data["view1"] = (
@@ -53,7 +54,8 @@ def generate_multiview_explanation(attack_type="DDoS"):
             relevant_rules = df_rules[df_rules['consequents'].astype(str).str.contains(attack_type)]
             
             if not relevant_rules.empty:
-                # Pick the highest confidence rule
+                # Sort by highest confidence and pick the top rule
+                relevant_rules = relevant_rules.sort_values(by='confidence', ascending=False)
                 top_rule = relevant_rules.iloc[0]
                 ants = top_rule['antecedents'].replace("frozenset({", "").replace("})", "").replace("'", "")
                 explanation_data["view2"] = f"Rule Found: IF ({ants}) THEN {attack_type} (Conf: {top_rule['confidence']:.2f})"
@@ -81,8 +83,9 @@ def generate_multiview_explanation(attack_type="DDoS"):
                 for cond in conditions:
                     feature = cond.split()[0]
                     unique[feature] = cond  # keep the latest/tightest condition
-                return list(unique.values())[:3] # Limit to top 3 conditions per rule
+                return list(unique.values())[:5] # Limit to top 5 conditions per rule
 
+            seen_paths = set()
             for line in lines:
                 if not line.strip(): continue
                 depth = line.count('|   ') + line.count('|---')
@@ -95,10 +98,13 @@ def generate_multiview_explanation(attack_type="DDoS"):
                     if cls == attack_type:
                         path_conditions = [current_path[i] for i in range(1, depth)]
                         simplified = simplify_conditions(path_conditions)
-                        paths.append("IF " + " AND ".join(simplified) + f" → 🚨 {cls}")
+                        path_str = "IF " + " AND ".join(simplified) + f" → 🚨 {cls}"
+                        if path_str not in seen_paths:
+                            seen_paths.add(path_str)
+                            paths.append(path_str)
             
             if paths:
-                top_paths = paths[:3] # Grab top 3 readable rules
+                top_paths = paths[:5] # Grab top 5 readable rules
                 explanation_data["view3"] = "Dynamic Paths:\n" + "\n".join(f"- {p}" for p in top_paths)
             else:
                 explanation_data["view3"] = "No specific decision tree rules found for this attack type."
@@ -108,10 +114,11 @@ def generate_multiview_explanation(attack_type="DDoS"):
         explanation_data["view3"] = f"Error reading tree rules: {str(e)}"
     
     explanation_data["conclusion"] = (
-        "The intrusion is verified by high volumetric behavior (View 1), "
-        "matches known frequent patterns (View 2), and satisfies the classifier logic (View 3)."
+        f"The {attack_type} intrusion is verified by high volumetric behavior (View 1), "
+        f"matches known {attack_type} frequent patterns (View 2), and satisfies the {attack_type} classifier logic (View 3)."
     )
 
+    os.makedirs(os.path.dirname(output_file), exist_ok=True)
     with open(output_file, 'w') as f:
         json.dump(explanation_data, f, indent=4)
     print(f"✅ Multi-View Intelligence saved to: {output_file}")

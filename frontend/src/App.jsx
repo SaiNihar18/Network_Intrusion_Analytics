@@ -251,8 +251,8 @@ function App() {
             </h2>
             <div className="ml-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <p className="description" style={{ maxWidth: '800px', marginBottom: '20px', textAlign: 'center' }}>
-                Ranking attributes by Information Gain to perform <strong>Dimensionality Reduction</strong>.
-                Feature 'Packet Volume' (0.35) was selected as the primary attribute.
+                Information Gain was used to rank features based on their importance for classification.
+                The attribute <strong>total_fwd_packets</strong> achieved the highest score (0.35), indicating it provides the most information for distinguishing attack traffic.
               </p>
               <div className="image-box clickable" onClick={() => setSelectedImage('/images/feature_importance.png')}>
                 <img src="/images/feature_importance.png" alt="Feature Importance" style={{ maxHeight: '400px', width: 'auto', borderRadius: '8px' }}
@@ -285,16 +285,27 @@ function App() {
                   </select>
                 </h3>
                 <RuleViewer text={mlText} />
+                <div style={{ marginTop: '15px', padding: '10px', background: 'var(--card-bg-secondary, #f8f9fa)', borderRadius: '6px', fontSize: '0.9rem', border: '1px solid var(--border-color)' }}>
+                  <h4 style={{ margin: '0 0 8px 0', color: 'var(--text-primary)' }}>🏷️ Feature Legend</h4>
+                  <ul style={{ margin: 0, paddingLeft: '20px', color: 'var(--text-secondary)' }}>
+                    <li><strong>total_fwd_packets</strong> = Packet Volume</li>
+                    <li><strong>flow_packets_per_sec</strong> = Traffic Rate</li>
+                    <li><strong>flow_duration</strong> = Connection Length</li>
+                  </ul>
+                </div>
+                <div style={{ marginTop: '15px', fontStyle: 'italic', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                  💡 <strong>Interpretation:</strong> High packet rates combined with specific flow durations indicate volumetric attack behavior typical of DDoS traffic.
+                </div>
               </div>
             </div>
           </section>
 
           {/* PHASE 4: VALIDATION (Final Review)
           */}
-          {metrics && explanation && (
+          {false && metrics && explanation && (
             <section className="card phase5-card">
               <h2 style={{ borderBottom: '2px solid #fff', paddingBottom: '10px', color: '#fff' }}>
-                🔹 Phase 4: Outlier Analysis & Validation
+                🔹 Phase 4: Model Validation & Multi-View Intrusion Verification
               </h2>
               <div className="metrics-grid">
                 <div className="metric-box success">
@@ -316,7 +327,7 @@ function App() {
               </div>
 
               <div className="multiview-box" style={{ marginTop: '20px' }}>
-                <h3 style={{ textAlign: 'center', marginBottom: '15px' }}>🔍 Multi-View Outlier Detection</h3>
+                <h3 style={{ textAlign: 'center', marginBottom: '15px' }}>🔍 Multi-View Intrusion Verification</h3>
                 {/* 
                    * OLAP SQL Aggregation Endpoints:
                    * The application now securely queries standard OLAP aggregations off the 

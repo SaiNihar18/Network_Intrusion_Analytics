@@ -7,9 +7,10 @@ from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
 
-# Path Setup
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir)
+# Add project root to path so we can import utils
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.path_config import project_root
 
 load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
 
@@ -25,9 +26,6 @@ DB_PORT = os.getenv("DB_PORT", "5432")
 encoded_password = quote_plus(DB_PASSWORD)
 engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
-# Path Setup
-script_dir = os.path.dirname(os.path.abspath(__file__)) 
-project_root = os.path.dirname(script_dir)
 # Target File Path
 output_img = os.path.join(project_root, "frontend", "public", "images", "feature_importance.png")
 
@@ -45,11 +43,14 @@ sql = text("""
         a.attack_name 
     FROM FACT_TRAFFIC f 
     JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
-    LIMIT 100000;
+    LIMIT 300000;
 """)
 
 with engine.connect() as conn:
     df = pd.read_sql(sql, conn)
+
+print(df.shape)
+print(df.head())
 
 X = df[['flow_duration', 'total_fwd_packets', 'total_backward_packets', 'flow_bytes_per_sec', 'flow_packets_per_sec', 'avg_packet_size', 'direction_ratio', 'syn_flag_count']]
 y = df['attack_name']
@@ -71,7 +72,7 @@ forest_importances = pd.Series(importances, index=feature_names).sort_values(asc
 # ==========================================
 plt.figure(figsize=(10, 6))
 forest_importances.plot.barh(color='#00d4ff') 
-plt.title("Feature Importance Ranking (Information Gain)", fontsize=14)
+plt.title("Feature Importance Ranking (Mean Decrease in Impurity)", fontsize=14)
 plt.xlabel("Mean Decrease in Impurity (Information Gain)")
 plt.tight_layout()
 

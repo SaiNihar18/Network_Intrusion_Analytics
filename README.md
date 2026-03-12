@@ -16,8 +16,8 @@ Processing over **2.8 million network flow records** (CIC-IDS-2017), this system
 * **Star Schema Data Warehouse:** Highly structured PostgreSQL database designed for massive historical network data and high-speed analytical querying.
 * **OLAP Analytics:** Real-time slice-and-dice aggregations to uncover temporal threat trends across 24-hour cycles.
 * **Frequent Pattern Mining:** Utilizes the FP-Growth algorithm to map hidden association rules between network characteristics and specific attack vectors.
-* **Explainable AI (XAI):** A custom Node.js backend parsing engine that extracts, simplifies, and translates Scikit-Learn (CART) decision boundaries into intuitive `IF... THEN...` rules on the fly.
-* **Multi-View Outlier Detection:** Tri-fold validation methodology combining Statistical baselines, Mining rules, and explicit Decision Logic.
+* **Explainable AI (XAI):** A custom Node.js backend parsing engine that extracts, simplifies, and translates Scikit-Learn Decision Tree boundaries into intuitive `IF... THEN...` rules on the fly.
+* **Model Validation & Multi-View Intrusion Verification:** Tri-fold validation methodology combining Statistical baselines, Mining rules, and explicit Decision Logic to thoroughly verify each attack.
 
 ## 🏗️ System Architecture
 
@@ -29,12 +29,13 @@ Processing over **2.8 million network flow records** (CIC-IDS-2017), this system
 3. **Presentation Tier:** A React.js (Vite) Single Page Application utilizing Recharts for visualization and custom components for the XAI Logic View.
 
 ## 🧮 Machine Learning & Dimensionality Reduction
-To combat the curse of dimensionality, features were ranked using Entropy and Information Gain:
+To combat the curse of dimensionality, features were ranked using Entropy and Information Gain. 
+For instance, `total_fwd_packets` (Packet Volume) achieved the highest importance score (0.35) for classifying threats.
 
 $$H(S) = - \sum_{i=1}^{c} p_i \log_2(p_i)$$
 $$IG(S, A) = H(S) - \sum_{v \in Values(A)} \frac{|S_v|}{|S|} H(S_v)$$
 
-The final Decision Tree leverages stratified sampling and `ORDER BY RANDOM()` SQL operations to guarantee the representation of minority classes (like Botnets and Infiltration).
+The final Decision Tree leverages stratified sampling and class weight balancing to natively construct deep logical rule sets that accurately identify both majority and minority intrusion classes.
 
 ## 🚀 Getting Started
 
@@ -112,8 +113,8 @@ Navigate to the provided localhost link to view the dashboard!
 
 * **Processed Records:** 2,827,876
 * **Classes Detected:** 15 / 15
-* **Accuracy:** 99.98%
-* **F1-Score / Precision:** 1.00 / 1.00
+* **Accuracy:** 94.77%
+* **F1-Score / Precision:** 0.9579 / 0.97
 
 ## 🔮 Future Scope
 
