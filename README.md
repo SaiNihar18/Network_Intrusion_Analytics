@@ -11,7 +11,9 @@ published as a fast static dashboard.
 ![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB)
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat&logo=vercel&logoColor=white)
 
-**Live demo:** _add your Vercel URL here_
+### [▶ Live dashboard — network-intrusion-analytics.vercel.app](https://network-intrusion-analytics.vercel.app/)
+
+[![Overview of the dashboard](docs/images/overview.png)](https://network-intrusion-analytics.vercel.app/)
 
 ---
 
@@ -67,6 +69,8 @@ query and filter combination.
 Also: a command palette (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd>), CSV and SVG export on every
 table and chart, keyboard navigation, and a responsive layout down to phone width.
 
+![Queries view: SQL next to its result](docs/images/queries.png)
+
 ## Project structure
 
 ```
@@ -109,10 +113,14 @@ refreshing `frontend/public/data/`. Full instructions are in [docs/SETUP.md](doc
 
 ## Deployment
 
-The `frontend/` folder is a static site, so it can be hosted for free on Vercel, Netlify or GitHub Pages.
-For Vercel: import the repository, set **Root Directory** to `frontend`, and deploy.
-`frontend/vercel.json` already contains the build settings. To publish new results, re-run the
-pipeline, commit `frontend/public/data/` and push; Vercel redeploys automatically.
+The dashboard is deployed on Vercel at **<https://network-intrusion-analytics.vercel.app/>** and
+redeploys automatically on every push to `main`.
+
+The `frontend/` folder is a static site, so it can also be hosted on Netlify or GitHub Pages.
+To set up Vercel from scratch: import the repository, set **Root Directory** to `frontend`, and deploy.
+`frontend/vercel.json` already contains the build settings, and no environment variables are needed.
+
+To publish new results, re-run the pipeline, then commit `frontend/public/data/` and push.
 
 ## Notes and limitations
 

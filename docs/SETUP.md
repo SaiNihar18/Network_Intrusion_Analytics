@@ -1,6 +1,8 @@
 # Setup guide
 
-There are two ways to work with this project:
+To just look at the results, open the live dashboard: <https://network-intrusion-analytics.vercel.app/>
+
+There are two ways to work with this project locally:
 
 - **View the dashboard.** Needs only Node.js. The published data is already in `frontend/public/data/`.
 - **Rebuild the data.** Runs the full pipeline from the raw CSV. Needs PostgreSQL, Python and the dataset.

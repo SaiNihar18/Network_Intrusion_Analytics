@@ -2,6 +2,7 @@
   "name": "intrusion-analytics",
   "private": true,
   "version": "2.0.0",
+  "homepage": "https://network-intrusion-analytics.vercel.app/",
   "type": "module",
   "scripts": {
     "dev": "vite",
