@@ -1,127 +1,103 @@
-import pandas as pd
-from sqlalchemy import create_engine, text
-from urllib.parse import quote_plus
+"""Stage 7 - Multi-view verification: for every attack class, check that three
+independent views agree.
+
+  View 1  Statistical  - how the class's traffic differs from the benign baseline (OLAP)
+  View 2  Mining       - the strongest FP-Growth rule that predicts the class
+  View 3  Classifier   - the decision-tree paths that lead to the class
+"""
 import json
-import os
-
-from dotenv import load_dotenv
-
-# Add project root to path so we can import utils
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from utils.path_config import project_root
+from pathlib import Path
 
-load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME")
-DB_PORT = os.getenv("DB_PORT", "5432")
+import pandas as pd
+from sqlalchemy import text
 
-encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
+from common.config import BENIGN, OUTPUT_DIR, output_path
+from common.db import get_engine
+from ml.tree_rules import rule_text
 
-rules_file = os.path.join(project_root, "ml_engine", "outputs", "mining_rules.csv")
-output_file = os.path.join(project_root, "ml_engine", "outputs", "multiview_stats.json")
+engine = get_engine()
+print("Building multi-view verification for every attack class...")
 
-def generate_multiview_explanation(attack_type="DDoS"):
-    print(f"\n🔍 GENERATING JSON EXPLANATION FOR: {attack_type}")
-    explanation_data = {}
+# ------------------------------------------------------------------ view 1 - statistics
+sql = text("""
+    SELECT a.attack_name,
+           COUNT(*)                    AS flows,
+           AVG(f.flow_packets_per_sec) AS packets_per_sec,
+           AVG(f.avg_packet_size)      AS packet_size,
+           AVG(f.flow_duration)        AS duration
+    FROM fact_traffic f
+    JOIN dim_attack a ON f.attack_id = a.attack_id
+    GROUP BY a.attack_name;
+""")
+with engine.connect() as conn:
+    stats = pd.read_sql(sql, conn).set_index("attack_name")
+baseline = stats.loc[BENIGN]
 
-    # VIEW 1: Statistical
-    with engine.connect() as conn:
-        sql = text("""
-            SELECT AVG(f.flow_packets_per_sec), AVG(f.avg_packet_size)
-            FROM FACT_TRAFFIC f JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
-            WHERE a.attack_name = :attack
-        """)
-        result = conn.execute(sql, {"attack": attack_type}).fetchone()
-        
-        if result and result[0] is not None:
-            explanation_data["view1"] = (
-                f"Traffic Rate: {result[0]:.2f} pkts/sec | "
-                f"Avg Packet Size: {result[1]:.0f} bytes (High Volumetric)"
-            )
-        else:
-            explanation_data["view1"] = "Insufficient data for statistical baseline."
 
-    # VIEW 2: Association Logic (DYNAMIC READ)
-    try:
-        if os.path.exists(rules_file):
-            df_rules = pd.read_csv(rules_file)
-            # Find a rule where the attack is the consequence
-            relevant_rules = df_rules[df_rules['consequents'].astype(str).str.contains(attack_type)]
-            
-            if not relevant_rules.empty:
-                # Sort by highest confidence and pick the top rule
-                relevant_rules = relevant_rules.sort_values(by='confidence', ascending=False)
-                top_rule = relevant_rules.iloc[0]
-                ants = top_rule['antecedents'].replace("frozenset({", "").replace("})", "").replace("'", "")
-                explanation_data["view2"] = f"Rule Found: IF ({ants}) THEN {attack_type} (Conf: {top_rule['confidence']:.2f})"
-            else:
-                explanation_data["view2"] = "No strong association rules found for this specific attack."
-        else:
-            explanation_data["view2"] = "Mining rules file not found."
-    except Exception as e:
-        explanation_data["view2"] = f"Error reading rules: {str(e)}"
+def compare(value, base):
+    if not base:
+        return "n/a"
+    ratio = value / base
+    if ratio >= 1.5:
+        return f"{ratio:.1f}x higher than benign"
+    if ratio <= 1 / 1.5:
+        return f"{1 / ratio:.1f}x lower than benign"
+    return "similar to benign"
 
-    # VIEW 3: Classification Logic (DYNAMIC FROM DECISION TREE)
-    model_stats_file = os.path.join(project_root, "ml_engine", "outputs", "model_stats.json")
-    try:
-        if os.path.exists(model_stats_file):
-            with open(model_stats_file, 'r') as f:
-                model_stats = json.load(f)
-            
-            rules_text = model_stats.get("rules_text", "")
-            lines = rules_text.split('\n')
-            paths = []
-            current_path = {}
-            
-            def simplify_conditions(conditions):
-                unique = {}
-                for cond in conditions:
-                    feature = cond.split()[0]
-                    unique[feature] = cond  # keep the latest/tightest condition
-                return list(unique.values())[:5] # Limit to top 5 conditions per rule
 
-            seen_paths = set()
-            for line in lines:
-                if not line.strip(): continue
-                depth = line.count('|   ') + line.count('|---')
-                cond = line.replace('|', '').replace('---', '').strip()
-                
-                current_path[depth] = cond
-                
-                if cond.startswith('class:'):
-                    cls = cond.split(': ')[1]
-                    if cls == attack_type:
-                        path_conditions = [current_path[i] for i in range(1, depth)]
-                        simplified = simplify_conditions(path_conditions)
-                        path_str = "IF " + " AND ".join(simplified) + f" → 🚨 {cls}"
-                        if path_str not in seen_paths:
-                            seen_paths.add(path_str)
-                            paths.append(path_str)
-            
-            if paths:
-                top_paths = paths[:5] # Grab top 5 readable rules
-                explanation_data["view3"] = "Dynamic Paths:\n" + "\n".join(f"- {p}" for p in top_paths)
-            else:
-                explanation_data["view3"] = "No specific decision tree rules found for this attack type."
-        else:
-            explanation_data["view3"] = "Decision Tree paths not found."
-    except Exception as e:
-        explanation_data["view3"] = f"Error reading tree rules: {str(e)}"
-    
-    explanation_data["conclusion"] = (
-        f"The {attack_type} intrusion is verified by high volumetric behavior (View 1), "
-        f"matches known {attack_type} frequent patterns (View 2), and satisfies the {attack_type} classifier logic (View 3)."
-    )
+# ------------------------------------------------------------------ inputs from earlier stages
+rules_path = OUTPUT_DIR / "mining_rules.csv"
+mining = pd.read_csv(rules_path) if rules_path.exists() else pd.DataFrame(columns=["consequents"])
+model_path = OUTPUT_DIR / "model_stats.json"
+model = json.loads(model_path.read_text(encoding="utf-8")) if model_path.exists() else {}
+tree_rules = model.get("rules", {})
+per_class = {r["class"]: r for r in model.get("per_class", [])}
 
-    os.makedirs(os.path.dirname(output_file), exist_ok=True)
-    with open(output_file, 'w') as f:
-        json.dump(explanation_data, f, indent=4)
-    print(f"✅ Multi-View Intelligence saved to: {output_file}")
+results = {}
+for attack, row in stats.drop(index=BENIGN).iterrows():
+    view1 = {
+        "flows": int(row["flows"]),
+        "packets_per_sec": round(float(row["packets_per_sec"]), 2),
+        "packet_size": round(float(row["packet_size"]), 1),
+        "duration_us": round(float(row["duration"]), 0),
+        "summary": (f"Packet rate {compare(row['packets_per_sec'], baseline['packets_per_sec'])}; "
+                    f"packet size {compare(row['packet_size'], baseline['packet_size'])}; "
+                    f"duration {compare(row['duration'], baseline['duration'])}."),
+    }
 
-if __name__ == "__main__":
-    generate_multiview_explanation("DDoS")
+    matches = mining[mining["consequents"] == attack].sort_values("confidence", ascending=False)
+    if len(matches):
+        top = matches.iloc[0]
+        view2 = {"found": True, "antecedents": top["antecedents"].split(" & "),
+                 "confidence": float(top["confidence"]), "lift": float(top["lift"]),
+                 "summary": f"IF {top['antecedents']} THEN {attack} "
+                            f"(confidence {top['confidence']:.0%}, lift {top['lift']:.1f})"}
+    else:
+        view2 = {"found": False, "summary": "No association rule reached the support threshold for this class."}
+
+    paths = tree_rules.get(attack, [])
+    view3 = {"found": bool(paths), "rules": paths,
+             "summary": rule_text(paths[0], attack) if paths else "The tree has no leaf for this class."}
+
+    f1 = per_class.get(attack, {}).get("f1_score")
+    agreeing = 1 + view2["found"] + view3["found"]
+    verdict = "Verified" if agreeing == 3 else "Partially verified" if agreeing == 2 else "Weak evidence"
+    results[attack] = {
+        "statistical": view1,
+        "mining": view2,
+        "classifier": view3,
+        "f1_score": f1,
+        "verdict": verdict,
+        "conclusion": (f"{verdict}: {agreeing} of 3 views support {attack}"
+                       + (f", and the classifier detects it with F1 {f1:.2f}." if f1 is not None else ".")),
+    }
+
+with open(output_path("multiview_stats.json"), "w", encoding="utf-8") as f:
+    json.dump({"baseline": {"packets_per_sec": round(float(baseline["packets_per_sec"]), 2),
+                            "packet_size": round(float(baseline["packet_size"]), 1),
+                            "duration_us": round(float(baseline["duration"]), 0)},
+               "attacks": results}, f, indent=2)
+print(f"Multi-view verification saved for {len(results)} attack classes.")

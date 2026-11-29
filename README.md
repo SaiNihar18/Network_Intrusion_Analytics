@@ -1,123 +1,133 @@
+# Network Intrusion Analytics
 
-# Historical Cyber Intrusion Analysis & Explainable AI (XAI) 🛡️
+A data warehousing and data mining (DWDM) project on the **CIC-IDS-2017** intrusion dataset.
+2.8 million network flows are loaded into a PostgreSQL star schema, analysed with OLAP queries,
+mined for frequent patterns and classified with an explainable decision tree. The results are
+published as a fast static dashboard.
 
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-43853D?style=for-the-badge&logo=node.js&logoColor=white)
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=flat&logo=postgresql&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+![scikit--learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat&logo=scikitlearn&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat&logo=vercel&logoColor=white)
 
-A comprehensive, end-to-end intelligence system that integrates Data Warehousing, OLAP, Data Mining, and Explainable Machine Learning to analyze and detect historical cyber threats. 
+**Live demo:** _add your Vercel URL here_
 
-Processing over **2.8 million network flow records** (CIC-IDS-2017), this system categorizes 15 distinct attack classes with **99.98% accuracy** and dynamically translates complex Decision Tree mathematics into human-readable logic rules for security analysts.
+---
 
+## Results
 
+| Metric | Value |
+|---|---|
+| Flows in the warehouse | 2,827,876 (15 classes: benign + 14 attack types) |
+| Decision-tree accuracy | 98.04% |
+| Weighted F1 / macro F1 | 0.982 / 0.735 |
+| Association rules mined | 200 (confidence ≥ 50%, lift > 1) |
+| Attacks verified by all three views | DDoS, DoS Hulk, PortScan |
 
-## ✨ Key Features
-* **Star Schema Data Warehouse:** Highly structured PostgreSQL database designed for massive historical network data and high-speed analytical querying.
-* **OLAP Analytics:** Real-time slice-and-dice aggregations to uncover temporal threat trends across 24-hour cycles.
-* **Frequent Pattern Mining:** Utilizes the FP-Growth algorithm to map hidden association rules between network characteristics and specific attack vectors.
-* **Explainable AI (XAI):** A custom Node.js backend parsing engine that extracts, simplifies, and translates Scikit-Learn Decision Tree boundaries into intuitive `IF... THEN...` rules on the fly.
-* **Model Validation & Multi-View Intrusion Verification:** Tri-fold validation methodology combining Statistical baselines, Mining rules, and explicit Decision Logic to thoroughly verify each attack.
+Metrics come from a held-out 20% test set after removing duplicate flows. Macro F1 is lower than
+weighted F1 because a few classes are tiny (Infiltration has 36 flows, Heartbleed 11), so they are
+hard to learn and noisy to score.
 
-## 🏗️ System Architecture
-
-
-
-1. **Storage Tier:** PostgreSQL Data Warehouse centralizing data in a `FACT_TRAFFIC` table supported by `DIM_ATTACK` and `DIM_TIME` dimensions.
-2. **Middleware Tier:** * **Python:** Handles ETL, Information Gain feature reduction, FP-Growth, and CART model training.
-   * **Node.js (Express):** Executes OLAP queries and runs a custom regex parsing engine to simplify dynamic tree rules.
-3. **Presentation Tier:** A React.js (Vite) Single Page Application utilizing Recharts for visualization and custom components for the XAI Logic View.
-
-## 🧮 Machine Learning & Dimensionality Reduction
-To combat the curse of dimensionality, features were ranked using Entropy and Information Gain. 
-For instance, `total_fwd_packets` (Packet Volume) achieved the highest importance score (0.35) for classifying threats.
-
-$$H(S) = - \sum_{i=1}^{c} p_i \log_2(p_i)$$
-$$IG(S, A) = H(S) - \sum_{v \in Values(A)} \frac{|S_v|}{|S|} H(S_v)$$
-
-The final Decision Tree leverages stratified sampling and class weight balancing to natively construct deep logical rule sets that accurately identify both majority and minority intrusion classes.
-
-## 🚀 Getting Started
-
-### Prerequisites
-* PostgreSQL (v12+)
-* Python (3.8+)
-* Node.js (v18+)
-
-### 1. Database Setup
-Create a new PostgreSQL database:
-```sql
-CREATE DATABASE intrusion_dw_v2;
+## How it works
 
 ```
-
-### 2. Environment Variables
-
-Create a `.env` file in the root directory to secure your credentials:
-
-```env
-DB_USER=postgres
-DB_PASSWORD=your_secure_password
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=intrusion_dw_v2
-
+ CIC-IDS-2017 CSV ──▶ ETL ──▶ PostgreSQL star schema ──▶ OLAP · mining · ML ──▶ export ──▶ static dashboard
+   2.8M flows               fact_traffic + 2 dims        Python stages 2–7       stage 8      React, no server
 ```
 
-### 3. Python Environment & ETL
+| # | Stage | Technique | Script |
+|---|---|---|---|
+| 1 | Data warehousing | ETL into a star schema (`fact_traffic`, `dim_time`, `dim_attack`) | `etl/etl_pipeline.py` |
+| 2 | Data reduction | Feature ranking by information gain (Random Forest, entropy) | `mining/feature_ranking.py` |
+| 3 | OLAP | Slice, dice, drill-down and roll-up over time and attack type | `mining/temporal_analysis.py` |
+| 4 | Knowledge discovery | K-Means traffic profiles, Local Outlier Factor anomalies | `mining/knowledge_discovery.py` |
+| 5 | Pattern mining | FP-Growth association rules: traffic traits → attack | `mining/association_rules.py` |
+| 6 | Classification | CART decision tree with readable IF … THEN rules | `ml/classifiers.py` |
+| 7 | Verification | Each attack checked by statistics, mined rules and the classifier | `ml/multiview_summary.py` |
+| 8 | Publish | Export the OLAP cube and results for the website | `etl/export_site_data.py` |
 
-Install dependencies and build the Data Warehouse:
+**Why the dashboard needs no server:** every OLAP chart is a count over *date × hour × attack*.
+Stage 8 pre-aggregates the warehouse into that cube (about 1,200 cells, 42 KB), and the browser runs the
+same slice / dice / drill-down / roll-up queries on it. The results match the SQL exactly: the Queries
+page shows the SQL next to its result, and the equivalence was checked against PostgreSQL for every
+query and filter combination.
 
-```bash
-pip install pandas scikit-learn psycopg2-binary python-dotenv
-python etl/etl_pipeline.py
+## The dashboard
+
+| View | What it shows |
+|---|---|
+| **Overview** | KPI tiles with sparklines, daily traffic trend, attack types, hourly profile, weakest classes |
+| **Data Sources** | Dataset and warehouse details, star schema, table sizes, class distribution |
+| **ETL Pipelines** | Status and output files of the eight stages |
+| **Queries** | Saved OLAP queries with SQL, chart or table results, date and attack filters |
+| **Reports** | Classification, multi-view verification, association rules, feature ranking, clusters |
+| **Settings** | Light / dark / system theme, table density, default attack type |
+
+Also: a command palette (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd>), CSV and SVG export on every
+table and chart, keyboard navigation, and a responsive layout down to phone width.
+
+## Project structure
 
 ```
-
-### 4. Train Models & Mine Patterns
-
-Generate the temporal data, frequent patterns, and ML rules:
-
-```bash
-python mining/temporal_analysis.py
-python mining/knowledge_discovery.py
-python mining/feature_ranking.py
-python ml/classifiers.py
-python ml/multiview_summary.py
-
+├── etl/                 stage 1 (CSV → star schema) and stage 8 (export for the website)
+├── mining/              stages 2–5: feature ranking, OLAP, clustering, FP-Growth
+├── ml/                  stages 6–7: decision tree, rule extraction, verification
+├── common/              shared config, database connection, binning helpers
+├── warehouse/           schema and example OLAP SQL
+├── scripts/             run_pipeline.ps1 / run_pipeline.bat (runs all eight stages)
+├── frontend/            React + Vite dashboard (static)
+│   ├── public/data/     published dataset the site reads (written by stage 8)
+│   └── src/             views/, components/, lib/ (data layer + in-browser OLAP), styles/
+├── docs/                SETUP.md, ARCHITECTURE.md
+└── data/                put master_dataset.csv here (not committed)
 ```
 
-### 5. Start the Application
+## Quick start
 
-**Terminal 1 (Backend):**
-
-```bash
-cd backend
-npm install
-node index.js
-
-```
-
-**Terminal 2 (Frontend):**
+**Just view the dashboard.** The published data is already in the repo, so you only need Node.js 18+:
 
 ```bash
 cd frontend
 npm install
-npm run dev
-
+npm run dev          # http://localhost:5173
 ```
 
-Navigate to the provided localhost link to view the dashboard!
+**Rebuild everything from the raw data.** This needs PostgreSQL 12+, Python 3.10+ and the dataset:
 
-## 📊 Results
+```bash
+cp .env.example .env                     # set your database password
+psql -U postgres -c "CREATE DATABASE intrusion_dw_v2;"
+python -m venv .venv
+.venv\Scripts\activate                   # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File scripts/run_pipeline.ps1   # or scripts\run_pipeline.bat
+```
 
-* **Processed Records:** 2,827,876
-* **Classes Detected:** 15 / 15
-* **Accuracy:** 94.77%
-* **F1-Score / Precision:** 0.9579 / 0.97
+The pipeline takes about 15–30 minutes, mostly loading the warehouse in stage 1. It finishes by
+refreshing `frontend/public/data/`. Full instructions are in [docs/SETUP.md](docs/SETUP.md).
 
-## 🔮 Future Scope
+## Deployment
 
-* **Real-Time Stream Processing:** Transitioning ETL batch logic toward Apache Kafka for real-time intrusion prevention.
-* **Deep Learning Interpretability:** Applying SHAP architectures to integrate Artificial Neural Networks (ANNs) into the XAI visualization UI.
+The `frontend/` folder is a static site, so it can be hosted for free on Vercel, Netlify or GitHub Pages.
+For Vercel: import the repository, set **Root Directory** to `frontend`, and deploy.
+`frontend/vercel.json` already contains the build settings. To publish new results, re-run the
+pipeline, commit `frontend/public/data/` and push; Vercel redeploys automatically.
 
+## Notes and limitations
+
+- **Synthetic time dimension.** The flow export has no reliable timestamps, so `dim_time` places one
+  flow per second from 3 July 2017. Hour and day slices show how the data is spread, not when
+  attacks really happened.
+- **Duplicates.** About 20% of flows are exact duplicates. They stay in the warehouse (they are real
+  traffic) but are removed before training so the test score isn't inflated.
+- **Snapshot.** The website shows the data from the last pipeline run. It does not query the
+  database live.
+
+## Dataset
+
+CIC-IDS-2017, Canadian Institute for Cybersecurity, University of New Brunswick.
+Sharafaldin, Lashkari and Ghorbani, *"Toward Generating a New Intrusion Detection Dataset and
+Intrusion Traffic Characterization"*, ICISSP 2018.
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

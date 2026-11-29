@@ -1,7 +1,28 @@
-data/raw/
-data/processed/
-*.csv
+# Secrets
 .env
+
+# Data (large; see data/README.md)
+data/*
+!data/README.md
+
+# Intermediate pipeline outputs. The website's copy lives in frontend/public/data/ (committed).
+outputs/
+
+# Dependencies and build output
 node_modules/
+frontend/dist/
 __pycache__/
-.env
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.vercel/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+*.log

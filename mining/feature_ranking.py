@@ -1,81 +1,64 @@
-import pandas as pd
-from sqlalchemy import create_engine, text
-from sklearn.ensemble import RandomForestClassifier
-import matplotlib.pyplot as plt
-import os
-from urllib.parse import quote_plus
+"""Stage 2 - Data reduction: rank features by information gain.
 
-from dotenv import load_dotenv
-
-# Add project root to path so we can import utils
+A Random Forest with the entropy criterion is trained; each feature's mean decrease
+in impurity is the average information gain it gives across all splits.
+"""
+import json
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from utils.path_config import project_root
+from pathlib import Path
 
-load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# ==========================================
-# 🔧 CONFIGURATION
-# ==========================================
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME")
-DB_PORT = os.getenv("DB_PORT", "5432")
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sqlalchemy import text
 
-encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
+from common.config import FEATURES, RANDOM_SEED, image_path, output_path
+from common.db import get_engine
 
-# Target File Path
-output_img = os.path.join(project_root, "frontend", "public", "images", "feature_importance.png")
+engine = get_engine()
+print("Fetching a sample for feature ranking...")
 
-# 🛠️ FIX: Create the directory if it doesn't exist
-os.makedirs(os.path.dirname(output_img), exist_ok=True)
-
-# ==========================================
-# 1. FETCH DATA
-# ==========================================
-print("📥 Fetching Data for Ranking...")
-sql = text("""
-    SELECT 
-        f.flow_duration, f.total_fwd_packets, f.total_backward_packets, 
-        f.flow_bytes_per_sec, f.flow_packets_per_sec, f.avg_packet_size, f.direction_ratio, f.syn_flag_count,
-        a.attack_name 
-    FROM FACT_TRAFFIC f 
-    JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
+sql = text(f"""
+    SELECT {', '.join('f.' + c for c in FEATURES)}, a.attack_name
+    FROM fact_traffic f
+    JOIN dim_attack a ON f.attack_id = a.attack_id
+    ORDER BY RANDOM()
     LIMIT 300000;
 """)
-
 with engine.connect() as conn:
+    conn.execute(text("SELECT setseed(0.42)"))
     df = pd.read_sql(sql, conn)
+print(f"Sample size: {len(df):,} rows")
 
-print(df.shape)
-print(df.head())
+print("Training Random Forest (entropy criterion)...")
+rf = RandomForestClassifier(n_estimators=100, criterion="entropy", random_state=RANDOM_SEED, n_jobs=-1)
+rf.fit(df[FEATURES], df["attack_name"])
 
-X = df[['flow_duration', 'total_fwd_packets', 'total_backward_packets', 'flow_bytes_per_sec', 'flow_packets_per_sec', 'avg_packet_size', 'direction_ratio', 'syn_flag_count']]
-y = df['attack_name']
+importances = pd.Series(rf.feature_importances_, index=FEATURES).sort_values(ascending=False)
 
-# ==========================================
-# 2. RUN RANDOM FOREST
-# ==========================================
-print("🧠 Calculating Feature Importance...")
-rf = RandomForestClassifier(n_estimators=100, criterion="entropy", random_state=42)
-rf.fit(X, y)
+with open(output_path("feature_importance.json"), "w", encoding="utf-8") as f:
+    json.dump({
+        "method": "Random Forest mean decrease in impurity (entropy / information gain)",
+        "sample_size": int(len(df)),
+        "features": [{"feature": k, "importance": round(float(v), 4)} for k, v in importances.items()],
+    }, f, indent=2)
 
-# Get Importance & Sort
-importances = rf.feature_importances_
-feature_names = X.columns
-forest_importances = pd.Series(importances, index=feature_names).sort_values(ascending=True)
+fig, ax = plt.subplots(figsize=(10, 6))
+ordered = importances.sort_values()
+colours = ["#3452c7" if f in importances.index[:3] else "#a3aab5" for f in ordered.index]
+ordered.plot.barh(ax=ax, color=colours, width=0.6)
+ax.set_xlabel("Mean decrease in impurity (information gain)", color="#424955")
+ax.spines[["top", "right", "left"]].set_visible(False)
+ax.tick_params(axis="y", length=0)
+ax.grid(axis="x", color="#eceef2", linewidth=0.8)
+ax.set_axisbelow(True)
+fig.tight_layout()
+fig.savefig(image_path("feature_importance.png"), dpi=120)
 
-# ==========================================
-# 3. SAVE PLOT
-# ==========================================
-plt.figure(figsize=(10, 6))
-forest_importances.plot.barh(color='#00d4ff') 
-plt.title("Feature Importance Ranking (Mean Decrease in Impurity)", fontsize=14)
-plt.xlabel("Mean Decrease in Impurity (Information Gain)")
-plt.tight_layout()
-
-# Save the file (Folder is now guaranteed to exist)
-plt.savefig(output_img)
-print(f"✅ Feature Importance Plot Saved to: {output_img}")
+top = importances.index[0]
+print(f"Top feature: {top} ({importances.iloc[0]:.3f})")
+print("Feature ranking saved.")

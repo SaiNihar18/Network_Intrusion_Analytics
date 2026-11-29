@@ -1,0 +1,95 @@
+/* Design tokens. Neutral base + one accent; state colours are for data only. */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --subtle: #f0f2f5;
+  --hover: #f3f5f8;
+  --border: #e4e7ec;
+  --border-strong: #cdd2da;
+
+  --text: #111417;
+  --text-2: #424955;
+  --muted: #646c79;
+
+  --accent: #3452c7;
+  --accent-hover: #2a44ab;
+  --accent-soft: #eef1fc;
+  --on-accent: #ffffff;
+
+  --positive: #167a55;
+  --positive-soft: #e8f4ee;
+  --negative: #c0392b;
+  --negative-soft: #fbecea;
+  --warning: #9a6206;
+  --warning-soft: #fbf3e2;
+
+  --chart-primary: var(--accent);
+  --chart-neutral: #a3aab5;
+  --chart-grid: #eceef2;
+  --chart-axis: #7b8390;
+
+  --overlay: rgba(17, 20, 23, 0.32);
+  --shadow-pop: 0 12px 32px -8px rgba(17, 20, 23, 0.18), 0 0 0 1px var(--border);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0f1012;
+  --surface: #16181b;
+  --subtle: #1c1f23;
+  --hover: #1e2125;
+  --border: #272a2f;
+  --border-strong: #363a41;
+
+  --text: #e8eaed;
+  --text-2: #b3b9c2;
+  --muted: #8c939e;
+
+  --accent: #8196f2;
+  --accent-hover: #9aabf5;
+  --accent-soft: #1f2440;
+  --on-accent: #0f1012;
+
+  --positive: #43b583;
+  --positive-soft: #15281f;
+  --negative: #ee6a5f;
+  --negative-soft: #2e1a18;
+  --warning: #d6a443;
+  --warning-soft: #2b2314;
+
+  --chart-neutral: #5b626d;
+  --chart-grid: #222529;
+  --chart-axis: #848b96;
+
+  --overlay: rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border-strong);
+}
+
+:root {
+  --font-sans: 'Geist', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --radius: 6px;
+  --radius-sm: 4px;
+  --sidebar-w: 232px;
+  --topbar-h: 52px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fast: 150ms;
+  --med: 240ms;
+
+  /* density */
+  --row-pad-y: 9px;
+  --cell-pad-x: 12px;
+  --gap: 16px;
+}
+
+:root[data-density='compact'] {
+  --row-pad-y: 5px;
+  --cell-pad-x: 10px;
+  --gap: 12px;
+}

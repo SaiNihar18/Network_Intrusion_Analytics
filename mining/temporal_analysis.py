@@ -1,91 +1,69 @@
-import pandas as pd
-from sqlalchemy import create_engine, text
-from urllib.parse import quote_plus
+"""Stage 3 - OLAP: slice by hour, roll up by day, drill down by attack type.
+
+The results are exported to outputs/temporal_stats.json so the dashboard can still
+show these charts when the database is offline.
+"""
 import json
-import os
-
-from dotenv import load_dotenv
-
-# Add project root to path so we can import utils
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from utils.path_config import project_root
+from pathlib import Path
 
-load_dotenv(dotenv_path=os.path.join(project_root, '.env'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# CONFIGURATION
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME")
-DB_PORT = os.getenv("DB_PORT", "5432")
+import pandas as pd
+from sqlalchemy import text
 
-output_file = os.path.join(project_root, "ml_engine", "outputs", "temporal_stats.json")
+from common.config import output_path
+from common.db import get_engine
 
-encoded_password = quote_plus(DB_PASSWORD)
-engine = create_engine(f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
+engine = get_engine()
+print("Running OLAP temporal queries...")
 
-print("⏳ Executing OLAP Temporal Queries...")
-
-# Query 1: Hourly Trends
-sql_hourly = text("""
-    SELECT t.hour as hour_of_day, COUNT(*) as attack_count
-    FROM FACT_TRAFFIC f
-    JOIN DIM_TIME t ON f.time_id = t.time_id
-    JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
-    WHERE a.attack_name NOT LIKE '%BENIGN%'
+SQL_HOURLY = text("""
+    SELECT t.hour AS hour_of_day,
+           COUNT(*) AS total_traffic,
+           SUM(CASE WHEN a.attack_name <> 'BENIGN' THEN 1 ELSE 0 END) AS attack_count
+    FROM fact_traffic f
+    JOIN dim_time t   ON f.time_id = t.time_id
+    JOIN dim_attack a ON f.attack_id = a.attack_id
     GROUP BY t.hour
     ORDER BY t.hour;
 """)
 
-# Query 2: Daily Trends (FIXED NATURAL SORT)
-sql_daily = text("""
-    SELECT 
-        t.day as day_of_week, 
-        COUNT(*) as attack_count,
-        CASE 
-            WHEN t.day = 'Monday' THEN 1
-            WHEN t.day = 'Tuesday' THEN 2
-            WHEN t.day = 'Wednesday' THEN 3
-            WHEN t.day = 'Thursday' THEN 4
-            WHEN t.day = 'Friday' THEN 5
-            WHEN t.day = 'Saturday' THEN 6
-            WHEN t.day = 'Sunday' THEN 7
-        END as day_order
-    FROM FACT_TRAFFIC f
-    JOIN DIM_TIME t ON f.time_id = t.time_id
-    JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
-    WHERE a.attack_name NOT LIKE '%BENIGN%'
-    GROUP BY t.day, day_order
-    ORDER BY day_order ASC;
+SQL_DAILY = text("""
+    SELECT t.day AS day_of_week,
+           COUNT(*) AS total_traffic,
+           SUM(CASE WHEN a.attack_name <> 'BENIGN' THEN 1 ELSE 0 END) AS attack_count,
+           MIN(EXTRACT(ISODOW FROM t.time_value::timestamp)) AS day_order
+    FROM fact_traffic f
+    JOIN dim_time t   ON f.time_id = t.time_id
+    JOIN dim_attack a ON f.attack_id = a.attack_id
+    GROUP BY t.day
+    ORDER BY day_order;
 """)
 
-# Query 3: Top Attacks
-sql_types = text("""
-    SELECT a.attack_name, COUNT(*) as count
-    FROM FACT_TRAFFIC f
-    JOIN DIM_ATTACK a ON f.attack_id = a.attack_id
-    WHERE a.attack_name NOT LIKE '%BENIGN%'
+SQL_TYPES = text("""
+    SELECT a.attack_name, COUNT(*) AS count
+    FROM fact_traffic f
+    JOIN dim_attack a ON f.attack_id = a.attack_id
+    WHERE a.attack_name <> 'BENIGN'
     GROUP BY a.attack_name
-    ORDER BY count DESC LIMIT 5;
+    ORDER BY count DESC
+    LIMIT 10;
 """)
 
-try:
-    with engine.connect() as conn:
-        df_hourly = pd.read_sql(sql_hourly, conn)
-        df_daily = pd.read_sql(sql_daily, conn)
-        df_types = pd.read_sql(sql_types, conn)
+with engine.connect() as conn:
+    df_hourly = pd.read_sql(SQL_HOURLY, conn)
+    df_daily = pd.read_sql(SQL_DAILY, conn)
+    df_types = pd.read_sql(SQL_TYPES, conn)
 
-    final_output = {
-        "hourly_trends": df_hourly.to_dict(orient='records'),
-        "daily_trends": df_daily[['day_of_week', 'attack_count']].to_dict(orient='records'),
-        "top_attacks": df_types.to_dict(orient='records')
-    }
+result = {
+    "hourly_trends": df_hourly.astype({"total_traffic": int, "attack_count": int}).to_dict(orient="records"),
+    "daily_trends": df_daily[["day_of_week", "total_traffic", "attack_count"]]
+        .astype({"total_traffic": int, "attack_count": int}).to_dict(orient="records"),
+    "top_attacks": df_types.astype({"count": int}).to_dict(orient="records"),
+}
 
-    os.makedirs(os.path.dirname(output_file), exist_ok=True)
-    with open(output_file, 'w') as f:
-        json.dump(final_output, f, indent=4)
-    print(f"✅ Temporal Intelligence saved to: {output_file}")
-
-except Exception as e:
-    print(f"❌ ERROR: {e}")
+out = output_path("temporal_stats.json")
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(result, f, indent=2)
+print(f"Temporal statistics saved to {out}")
